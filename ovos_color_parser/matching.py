@@ -3,6 +3,7 @@ import math
 import os.path
 import re
 import threading
+from colorsys import hls_to_rgb
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import List, Optional, Dict, Tuple, Iterable
@@ -317,14 +318,6 @@ def _get_color_adjectives(lang: str) -> Dict[str, List[str]]:
         return json.load(f)
 
 
-def _fit(color: sRGBAColor, gamut: GamutPolicy) -> sRGBAColor:
-    """Bring ``color`` into the sRGB gamut using ``gamut`` (hue-preserving MAP,
-    per-channel CLAMP, or REJECT). In-gamut colors are returned unchanged."""
-    lin, _ = fit_to_gamut(srgb8_to_linear(color.r, color.g, color.b, color.a), gamut)
-    r, g, b, a = linear_to_srgb8(lin)
-    return sRGBAColor(r, g, b, a, name=color.name, description=color.description)
-
-
 def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
                              gamut: GamutPolicy = GamutPolicy.CLAMP) -> sRGBAColor:
     if not isinstance(color, HLSColor):
@@ -347,50 +340,61 @@ def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
                 return True
         return False
 
+    # only CLAMP limits each step; the other policies need the full result
+    if gamut == GamutPolicy.CLAMP:
+        def limit(value: float) -> float:
+            return max(0.0, min(1.0, value))
+    else:
+        def limit(value: float) -> float:
+            return value
+
     # Saturation adjustments with additive/subtractive control
+    saturation = color.s
     if matches("very_high_saturation"):
-        color.s = min(1.0, color.s + 0.2)  # Increase saturation
+        saturation = limit(saturation + 0.2)
     elif matches("high_saturation"):
-        color.s = min(1.0, color.s + 0.1)
+        saturation = limit(saturation + 0.1)
     elif matches("low_saturation"):
-        color.s = max(0.0, color.s - 0.1)
+        saturation = max(0.0, saturation - 0.1)
     elif matches("very_low_saturation"):
-        color.s = max(0.0, color.s - 0.2)
+        saturation = max(0.0, saturation - 0.2)
 
     # Brightness adjustments with gamma-like control
+    lightness = color.l
     if matches("very_high_brightness"):
-        color.l = min(1.0, color.l + 0.2)
+        lightness = limit(lightness + 0.2)
     elif matches("high_brightness"):
-        color.l = min(1.0, color.l + 0.1)
+        lightness = limit(lightness + 0.1)
     elif matches("low_brightness"):
-        color.l = max(0.0, color.l - 0.1)
+        lightness = limit(lightness - 0.1)
     elif matches("very_low_brightness"):
-        color.l = max(0.0, color.l - 0.2)
+        lightness = limit(lightness - 0.2)
 
-    color = color.as_rgb
+    r, g, b = (round(c * 255) for c in hls_to_rgb(color.h / 360, lightness, saturation))
 
     # Opacity adjustments (alpha channel, 0-255)
-    if matches("very_high_opacity"):
-        color.a = min(255, round(color.a * 1.5))
-    elif matches("high_opacity"):
-        color.a = min(255, round(color.a * 1.2))
+    alpha = 255
+    if matches("very_high_opacity") or matches("high_opacity"):
+        pass  # already opaque
     elif matches("low_opacity"):
-        color.a = max(0, round(color.a * 0.7))
+        alpha = round(alpha * 0.7)
     elif matches("very_low_opacity"):
-        color.a = max(0, round(color.a * 0.5))
+        alpha = round(alpha * 0.5)
 
     # Temperature adjustments using RGB tinting (channels are 0-255)
     if matches("very_high_temperature"):
-        color.r = min(255, color.r + 26)
-        color.g = max(0, color.g - 13)  # Add warmth by reducing green/blue tones
+        r += 26
+        g -= 13  # Add warmth by reducing green/blue tones
     elif matches("high_temperature"):
-        color.r = min(255, color.r + 13)
+        r += 13
     elif matches("low_temperature"):
-        color.b = min(255, color.b + 13)  # Add coolness by increasing blue tones
+        b += 13  # Add coolness by increasing blue tones
     elif matches("very_low_temperature"):
-        color.b = min(255, color.b + 26)
+        b += 26
 
-    return _fit(color, gamut)
+    lin, _ = fit_to_gamut(srgb8_to_linear(r, g, b, alpha), gamut)
+    r, g, b, alpha = linear_to_srgb8(lin)
+    return sRGBAColor(r, g, b, alpha, name=color.name, description=color.description)
 
 
 @dataclass(frozen=True)
