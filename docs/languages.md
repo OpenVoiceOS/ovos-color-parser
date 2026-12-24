@@ -23,7 +23,7 @@ Norwegian needs `nb` or `nn`: the tag `no` matches no locale.
 
 ## Support table
 
-A name entry is one `hex code: name` pair in the color lists of the locale.
+A name entry is one `hex code: name` pair in the color lists of the locale. The count leaves out `object_colors.json`.
 
 <!-- generated:languages -->
 
@@ -90,7 +90,8 @@ Arabic has four color lists: `colors`, `dialectal_colors`, `object_colors` and `
 
 - `dialectal_colors.json` holds colloquial names, such as `بمبي` for pink.
 - `orthographic_variants.json` holds other spellings, such as `احمر` without the hamza.
-- The parser removes tashkeel and tatweel before it matches, so `أَحْمَر` and `أحمر` give the same color.
+- `color_from_description` removes tashkeel and tatweel before it matches, so `أَحْمَر` and `أحمر` give the same color.
+- [`extract_color_spans`](extract.md) does not match a word with a diacritic inside it.
 - A name of two letters, such as `دم` (blood), matches only as a whole word.
 
 ## Kabyle

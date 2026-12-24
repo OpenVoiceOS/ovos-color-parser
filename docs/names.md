@@ -37,7 +37,7 @@ A few list entries have a short or a lowercase code. The exact search does not s
 
 ## Color lists
 
-Each JSON file of a locale is one list, named after the file.
+Each JSON file of a locale, except `color_descriptors.json`, is one list, named after the file.
 The search order puts the locale lists first, in this order, when the locale has them:
 
 <!-- generated:namespaces -->

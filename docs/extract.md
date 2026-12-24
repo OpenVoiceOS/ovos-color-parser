@@ -44,7 +44,9 @@ The list is in the order of `start`.
 - The longest name wins. A window holds at most three words, so a longer name is not found as a whole.
 - Whitespace, one hyphen or one underscore can separate the words of a name.
 - A color word inside another word, such as "red" in "redirect", does not match.
-- Letter case does not matter, and Arabic diacritics are ignored.
+- Letter case does not matter.
+- An Arabic diacritic inside a word stops the match. A diacritic at the end of a word also stops a name of two or more words.
+  Remove the diacritics first, or use [`color_from_description`](usage.md), which ignores them.
 
 ## Scripts without spaces
 
@@ -54,6 +56,13 @@ A name of two or more ideographs matches anywhere, also inside a longer word.
 A name of one ideograph next to kana does match, so "赤ちゃん" (baby) gives "赤".
 
 Korean text matches by words. A color joined to another word without a space does not match.
+
+## Limits
+
+- **Hindi.** None of the 36 names matches, because the function ends a word at each Devanagari vowel sign or other mark.
+  Use [`color_from_description`](usage.md) for Hindi.
+- **Symbols.** A name that holds an apostrophe, a bracket or another symbol, such as "Davy's grey", does not match.
+- **Persian.** Four names hold a zero-width non-joiner, such as `قهوه‌ای` (brown). They do not match.
 
 ---
 [← Modifier words](keywords.md) · [Home](index.md) · [Next →](names.md)
