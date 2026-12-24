@@ -1,93 +1,64 @@
-# Extending and integrating
+# Own lists and new languages
 
-This page covers using the library outside a voice assistant, tuning the matcher, adding a
-language, and shipping your own wordlists.
+<!-- agent-hint
+covers: matching against your own colors, and the files of a locale
+source: ovos_color_parser/matching.py (ColorMatcher), ovos_color_parser/vocab/loader.py, scripts/order_locale_colors.py, test/test_languages.py
+generated: no
+verify: python3 docs/check_examples.py
+see: languages.md, api.md
+-->
 
-## Exact vs. fuzzy matching
+This page shows how to match your own colors, and how to add a locale to the library.
 
-`color_from_description(..., fuzzy=True)` (the default) is forgiving: it tolerates typos and loose
-phrasing, which is what a spoken or typed request usually needs. The trade-off is that short filler
-words can incidentally match a color name.
+## Match your own colors
 
-For entity extraction over arbitrary prose, pass `fuzzy=False`. Matching then requires a color name
-to appear as a substring, so words like "the", "door" or "keep" resolve to `None` and only genuine
-color phrases survive. [examples/ner_colors.py](../examples/ner_colors.py) builds a span extractor
-on top of this.
+`ColorMatcher` takes your lists as `{"#RRGGBB": "name"}` dictionaries.
 
 ```python
-from ovos_color_parser import color_from_description
+from ovos_color_parser import ColorMatcher
 
-color_from_description("keep the door shut", fuzzy=True)   # may match something
-color_from_description("keep", fuzzy=False)                # None
-color_from_description("navy blue", fuzzy=False).hex_str   # '#0B32B4'
+matcher = ColorMatcher("xx", color_palettes=[{"#FF0000": "rood", "#0000FF": "blauw"}])
+print([color.name for color, weight in matcher.match_colors("maak het rood")])  # ['rood']
 ```
 
-## Reusing the bundled modifier wordlists
+`match_colors` returns pairs of an `HLSColor` and a weight. It uses exact matching unless you set `fuzzy=True`.
+`match_objects` searches the `object_colors` dictionary that you give, or the one of the locale.
 
-Locales with a `color_descriptors.json` ship saturation/brightness/temperature/opacity adjectives.
-You can read them to detect modifier words in your own text processing:
-
-```python
-from ovos_color_parser.matching import _get_color_adjectives
-
-adjectives = _get_color_adjectives("en")   # {"low_brightness": ["dark", ...], ...}
-modifiers = {w.lower() for group in adjectives.values() for w in group}
-"dark" in modifiers   # True
-```
-
-## Standalone vs. OVOS
-
-Nothing in the package imports OVOS, so the same call works in a script or a skill — only the input
-plumbing differs.
+To pick the closest of your colors, use `closest_color`.
 
 ```python
-# standalone
-from ovos_color_parser import color_from_description
-hex_str = color_from_description("moss green", lang="en").hex_str
-
-# inside a skill handler
-def handle_set_color(self, message):
-    color = color_from_description(message.data["utterance"], lang=self.lang)
-    if color:
-        self.set_lamp(color.hex_str)
-```
-
-Because `lang` is just a BCP-47 tag, wiring the library into any framework is a matter of passing
-that framework's active language through.
-
-## Custom wordlists at runtime
-
-Wordlists are plain `{"#RRGGBB": "name"}` JSON. To parse against your own palette, add a locale
-directory (see below) or reuse the models directly:
-
-```python
-from ovos_color_parser import sRGBAColor, closest_color
+from ovos_color_parser import closest_color, sRGBAColor
 
 brand = {"#0A66C2": "Brand Blue", "#F5A623": "Brand Amber", "#2E2E2E": "Brand Ink"}
-palette = [sRGBAColor.from_hex_str(h, name=n) for h, n in brand.items()]
-
-picked = closest_color(sRGBAColor.from_hex_str("#0B5FB0"), palette)
-print(picked.name)   # 'Brand Blue'
+options = [sRGBAColor.from_hex_str(code, name=name) for code, name in brand.items()]
+print(closest_color(sRGBAColor.from_hex_str("#0B5FB0"), options).name)
 ```
 
-## Adding a language
+## Add a locale
 
-1. Create `ovos_color_parser/res/<lang>-<REGION>/colors.json` with `{"#RRGGBB": "name", ...}`.
-2. Optionally add more wordlist files (any `*.json` with the same shape) — they are all merged.
-3. Optionally add `color_descriptors.json` (copy the key structure from `en-US`) to enable
-   light/dark/vivid/warm/transparent modifiers, and `object_colors.json` for prototypical object
-   colors ("carrot", "banana").
-4. Add anchor words for the language to `test/test_languages.py`.
+1. Make `ovos_color_parser/res/<lang>-<REGION>/colors.json` with `{"#RRGGBB": "name"}` entries.
+2. Add more list files with the same shape, if you have them.
+3. Add `color_descriptors.json` for modifier words. It must have all 16 categories of `en-US`.
+4. Add `object_colors.json` for names of things.
+5. Add a red word and a blue word of the language to `ANCHORS` in `test/test_languages.py`.
 
-Entry order in `colors.json` is significant. A cast with `cast_to_palette=True` returns the first
-entry whose name is the whole description. When `colors.json` is a translation of
-`res/en-US/colors.json`, run `python scripts/order_locale_colors.py`. The script puts the entries
-in the en-US order and puts the entry for each basic colour term first among the entries that
-share its translated name.
+Write each code as `#` and six uppercase hex digits, so that the exact search of `lookup_name` finds it.
+A name must not contain a hex code. A test rejects such a name.
 
-A requested tag resolves to the closest bundled locale: exact case-insensitive tag first, then any
-locale sharing the primary language subtag. See [languages.md](languages.md) for the current
-locale list and per-language vocabulary notes.
+## Order of the entries
+
+The order in `colors.json` matters.
+A cast with `cast_to_palette=True` takes the first entry whose name is the whole phrase.
+
+A `colors.json` that translates the `en-US` file needs the `en-US` order.
+From the root of the repository, with the package installed, run:
+
+```bash
+python scripts/order_locale_colors.py
+```
+
+The script also puts the entry of each basic color term first among the entries with the same name.
+`scripts/order_locale_colors_first.json` lists entries that a locale puts before all others.
 
 ---
-[← Language support](languages.md) · [Home](../README.md)
+[← Language support](languages.md) · [Home](index.md) · [Next →](api.md)

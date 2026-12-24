@@ -1,157 +1,93 @@
-# Usage guide
+# Parse a color description
 
-## Parsing a color from text
+<!-- agent-hint
+covers: color_from_description, palette_from_description, its steps, arguments and limits
+source: ovos_color_parser/matching.py, ovos_color_parser/match/automaton.py, ovos_color_parser/core/gamut.py
+generated: no
+verify: python3 docs/check_examples.py
+see: keywords.md, extract.md
+-->
 
-`color_from_description` matches color names and object names in a phrase, blends the matches, and
-applies any modifier keywords it finds.
+`color_from_description` takes a phrase and returns one color.
+This page gives its steps, its arguments and its limits.
 
 ```python
 from ovos_color_parser import color_from_description
 
-for phrase in ["bright vibrant green", "pale pink", "muted warm gray", "dark cool blue"]:
-    c = color_from_description(phrase)
-    print(f"{phrase:20} -> {c.hex_str}  {c.name}")
+color = color_from_description("muted warm gray", lang="en")
+if color:
+    print(color.hex_str, color.r, color.g, color.b, color.a)
+    print(color.name)  # the description in title case
 ```
 
-Names are matched on word boundaries, so "red" is found in "dark red" but not inside "shredded", and
-modifier words behave the same way ("light" applies in "light blue" but not in "flighty"). More
-specific names carry more weight in the blend: "moss green" pulls the result toward moss, not toward a
-generic green.
+The function returns an `sRGBAColor`, or `None` when no name matches.
+A language with no locale data also gives `None`.
 
-An unrecognised phrase, or a language with no bundled locale, yields `None`.
+## Steps
+
+1. **Names.** The parser finds each name of the locale's word lists in the phrase.
+   `object_colors.json` adds names of things, such as "carrot", when the locale has that file.
+2. **Mix.** It takes a weighted average of all matches in linear light.
+3. **Modifier words.** It applies the words of [keywords.md](keywords.md) to the average.
+
+A name matches only as a whole word or a whole group of words.
+"red" matches in "dark red", but not in "shredded".
+Letter case does not matter. In names and in the phrase, hyphens and underscores count as spaces.
+
+An exact match has a weight equal to the number of characters in the name.
+A long name such as "moss green" thus weighs more than "green".
+
+## Fuzzy matching
+
+`fuzzy=True` is the default. The parser then also compares each name of the locale with the whole phrase.
+A fuzzy match has a weight between 0 and 1.
+Names of one or two characters match only exactly.
+
+With `fuzzy=False`, only exact whole-word matches count.
+Each color name then gives one hex code, from the first color list that has the name.
+This mode does less work, because it does not compare every name.
+
+The `strategy` argument is a `MatchStrategy` from `ovos_utils.parse`.
+It scores the fuzzy matches. The default is `DAMERAU_LEVENSHTEIN_SIMILARITY`.
+
+## Get a color from the lists
+
+The mix can be a color that no list holds.
+`cast_to_palette=True` returns one of the matched entries instead.
 
 ```python
-color_from_description("qzxwv")          # None
-color_from_description("red", lang="zz") # None
+from ovos_color_parser import color_from_description
+
+color = color_from_description("red", cast_to_palette=True)
+print(color.name, color.hex_str)  # Red #FF0000
 ```
 
-## Ambiguity and named colors
+An entry with a name equal to the whole phrase wins.
+The lists are searched in [priority order](names.md#color-lists), and the first entry wins.
+When no entry has that name, the entry closest to the mixed color wins.
+The result is the entry itself, so modifier words change only which entry is closest.
 
-The same name can refer to several hex values across wordlists. By default the parser blends every
-match in linear light:
+## Get all matches
+
+`palette_from_description` returns every color name match as an `sRGBAColorPalette`.
+It uses fuzzy matching. It does not apply modifier words.
 
 ```python
-color_from_description("red").hex_str    # "#B84D54"
+from ovos_color_parser import palette_from_description
+
+for color in palette_from_description("navy blue").colors:
+    print(color.name, color.hex_str)
 ```
 
-Pass `cast_to_palette=True` to snap the result to a matched named color instead of the blend, so
-the output is always a real, named entry. An entry whose name is the whole description wins;
-otherwise the entry closest to the blend wins:
+## Limits
 
-```python
-c = color_from_description("red", cast_to_palette=True)
-print(c.name, c.hex_str)                 # "Red" "#FF0000"
-```
-
-## Modifiers
-
-Modifier keywords adjust the matched color. They fall into four groups, each with a "high" and "low"
-direction and a stronger "very" variant:
-
-| Group | Effect | Example words |
-|---|---|---|
-| Saturation | chroma up/down | vivid, rich / muted, washed-out |
-| Brightness | lighter/darker | bright, light / dim, dark |
-| Temperature | warmer/cooler | warm, fiery / cool, icy |
-| Opacity | alpha up/down | opaque, solid / sheer, transparent |
-
-```python
-base = color_from_description("blue")
-darker = color_from_description("dark blue")
-lighter = color_from_description("light blue")
-print(darker.as_hls.l < base.as_hls.l)   # True
-print(lighter.as_hls.l > base.as_hls.l)  # True
-```
-
-The keyword lists live in each locale's `color_descriptors.json`. A locale without that file still
-matches color names; its modifiers are simply not applied. See
-[Color description semantics](keywords.md) for the full mapping.
-
-## Color namespaces
-
-Each wordlist is a named namespace — `webcolors`, `crayola`, `RAL_classic`, `xkcd_colors` and so on.
-
-```python
-from ovos_color_parser import lookup_name, palette_names, sRGBAColor
-
-palette_names("en")                      # ['colors', '99colors', 'crayola', ...]
-
-red = sRGBAColor.from_hex_str("#FF0000")
-lookup_name(red, "en")                                   # "Red"
-lookup_name(red, "en", namespace="crayola", nearest=True)  # "Permanent Geranium Lake"
-```
-
-`lookup_name` resolves in a fixed priority (common palettes before niche catalogs) so a color always
-resolves to the same name. Restrict it to one namespace with `namespace=`, and allow the perceptually
-nearest match with `nearest=True`. Without `nearest`, a color that is not in scope raises
-`ValueError`.
-
-## Impossible and out-of-gamut colors
-
-Some phrases describe colors that cannot exist. `"reddish green"` and `"yellowish blue"` sit on
-opposite ends of an opponent channel; the visual system cancels them rather than perceiving a single
-color. The parser still returns something — it blends whatever names it matches:
-
-```python
-color_from_description("reddish green")  # a muted result, not a meaningful color
-```
-
-A computed color can also fall outside the sRGB gamut, for example after strong warmth or brightness
-adjustments. The `gamut` argument decides how that is resolved:
-
-```python
-from ovos_color_parser import color_from_description, GamutPolicy
-
-color_from_description("warm bright red", gamut=GamutPolicy.CLAMP)   # clip each channel (default)
-color_from_description("warm bright red", gamut=GamutPolicy.MAP)     # desaturate toward grey, keep hue
-color_from_description("warm bright red", gamut=GamutPolicy.REJECT)  # raise on out-of-gamut
-```
-
-Wavelength colors outside human vision are flagged rather than faked:
-
-```python
-from ovos_color_parser.models import IRSpectralColors
-IRSpectralColors.colors[0].is_visible    # False
-```
-
-## Comparing colors
-
-`color_distance` is the perceptual CIEDE2000 difference — smaller is more similar.
-
-```python
-from ovos_color_parser import color_distance, color_from_description
-
-color_distance(color_from_description("green"), color_from_description("yellow"))  # ~44
-color_distance(color_from_description("green"), color_from_description("purple"))  # ~63
-```
-
-`closest_color` picks the nearest option from a palette:
-
-```python
-from ovos_color_parser import sRGBAColor, sRGBAColorPalette, closest_color
-
-palette = sRGBAColorPalette(colors=[
-    sRGBAColor(0, 128, 128, name="Teal"),
-    sRGBAColor(64, 224, 208, name="Turquoise"),
-    sRGBAColor(0, 63, 255, name="Cerulean"),
-])
-closest_color(sRGBAColor(0, 0, 255, name="Blue"), palette.colors).name  # "Cerulean"
-```
-
-## Isolated and custom matching
-
-`ColorMatcher` can be instantiated for a single language, or with injected vocabularies for a closed
-set of colors:
-
-```python
-from ovos_color_parser import ColorMatcher
-
-matcher = ColorMatcher("en")
-matcher.match_colors("moss green")
-
-custom = ColorMatcher("xx", color_palettes=[{"#FF0000": "rood", "#0000FF": "blauw"}])
-custom.match_colors("maak het rood")     # matches "rood"
-```
+- **Chinese and Japanese without spaces.** A color name or a modifier word matches only between spaces or punctuation.
+  Use [`extract_color_spans`](extract.md) to find names in running text.
+- **`gamut` has no effect.** The parser computes the result in 8-bit sRGB, which is always inside the gamut.
+  `color_from_description` returns the same color for each `GamutPolicy`.
+  For a color outside the gamut, use [`fit_to_gamut`](api.md#gamut).
+- **No check of meaning.** The parser mixes the names that it matches.
+  A phrase for an [impossible color](https://en.wikipedia.org/wiki/Impossible_color) still gives a result.
 
 ---
-[Home](../README.md) · [Color description semantics →](keywords.md)
+[Home](index.md) · [Next →](keywords.md)
