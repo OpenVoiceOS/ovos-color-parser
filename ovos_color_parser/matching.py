@@ -226,8 +226,8 @@ class ColorMatcher:
         matcher.match_colors("moss green")
         ColorMatcher("xx", color_palettes=[{"#FF0000": "rood"}]).match_colors("rood")
 
-    Matching is exact-first: the substring automaton is the fast path, and the
-    costlier fuzzy scan runs only when exact spotting finds nothing.
+    The substring automaton finds exact names. With ``fuzzy=True``, a slower
+    scan for similar names also runs, and the results are merged.
     """
 
     _color_automatons: Dict[str, SubstringMatcher] = {}
@@ -612,18 +612,13 @@ def color_from_description(description: str, lang: str = "en",
                            cast_to_palette: bool = False,
                            fuzzy: bool = True,
                            gamut: GamutPolicy = GamutPolicy.CLAMP) -> Optional[sRGBAColor]:
-    candidates: List[HLSColor] = []
-    weights: List[float] = []
-
-    # step 1 - match color db
-    for color, conf in ColorMatcher.match_color_automaton(description, lang, strategy, fuzzy=fuzzy):
-        candidates.append(color)
-        weights.append(conf)
-
-    # Step 2 - match object names
-    for color, conf in ColorMatcher.match_object_automaton(description, lang, strategy):
-        candidates.append(color)
-        weights.append(conf)
+    # Steps 1 and 2 - match the color names and the object names. The object
+    # names are also in the color lists, so the merge counts each one once.
+    matches = _merge_matches(
+        ColorMatcher.match_color_automaton(description, lang, strategy, fuzzy=fuzzy),
+        ColorMatcher.match_object_automaton(description, lang, strategy))
+    candidates = [color for color, _ in matches]
+    weights = [conf for _, conf in matches]
 
     # Step 3 - select base color
     if candidates:

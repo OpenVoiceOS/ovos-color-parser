@@ -100,8 +100,8 @@ def load_shared_palettes() -> OrderedDictT:
 def load_locale_palettes(lang: str) -> OrderedDictT:
     """Palettes from the locale directory only, in priority order.
 
-    Object-name vocabularies and descriptor lists are excluded — this is the
-    color-name namespace set used for matching within a single language.
+    The object names (``object_colors``) come last. The descriptor list is not
+    a palette and is left out.
     """
     res_dir = _resolve_lang_dir(lang)
     if not res_dir:
@@ -133,6 +133,6 @@ def palette_names(lang: str = "en", include_shared: bool = True) -> List[str]:
 
 
 def iter_color_dicts(lang: str) -> Iterable[Dict[str, str]]:
-    """Back-compat helper: yield each locale color dict (no object/descriptor
-    lists), matching the old ``_load_color_json`` contract but cached."""
+    """Back-compat helper: yield each locale color dict, the object
+    names included and the descriptor list left out."""
     return list(load_locale_palettes(lang).values())
