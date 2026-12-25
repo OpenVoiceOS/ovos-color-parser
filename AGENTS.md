@@ -45,7 +45,8 @@ python3 docs/check_examples.py          # --write rewrites the generated tables
 - Each locale folder has a `colors.json`. Each list is a non-empty object with hex keys (`test_languages.py`).
 - A `color_descriptors.json` has all 16 categories (`test_languages.py`).
 - No color name contains a hex code (`test_no_answer_text_in_names.py`).
-- A basic color word casts to the basic color in it-IT, da-DK, es-ES and eu-ES (`test_cast_basic_words.py`).
+- The basic color words in `test_cast_basic_words.py` cast to the basic color, for it-IT, da-DK, es-ES and eu-ES.
+  Danish "grøn" and Spanish "negro" are strict expected failures: remove the mark when you fix one.
 - `version.py` keeps its block of four integer literals (`test_packaging.py`).
 - All `res/` JSON files are package data, and `rapidfuzz` stays in `requirements.txt` (`test_packaging.py`).
 

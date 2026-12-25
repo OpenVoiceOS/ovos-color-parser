@@ -32,12 +32,17 @@ A language with no locale data also gives `None`.
 
 An exact match needs a whole word or a whole group of words.
 "red" matches in "dark red", but not in "shredded".
-Letter case does not matter. In names and in the phrase, hyphens and underscores count as spaces.
+Letter case does not matter, except for the Turkish and Azerbaijani letters "ı" and "İ".
+A capital "I" does not match "ı": "KIRMIZI" does not match "kırmızı".
+A capital "İ" before another letter, such as in "YEŞİL", stops an exact match.
+In names and in the phrase, hyphens and underscores count as spaces.
 
 An exact match has a weight equal to the number of characters in the name of its list entry.
 A hex code that several lists hold gives a match for each different name. With `fuzzy=False`, it gives a match for each list.
 Thus "green" can weigh more in total than the longer name "moss green".
-A name from `object_colors.json` counts two times.
+A name that only `object_colors.json` holds counts two times.
+When `object_colors.json` and the first color list that has the name give different hex codes, the parser mixes both colors.
+"carrot" in English is such a name.
 
 ## Fuzzy matching
 
@@ -47,6 +52,7 @@ Names of one or two characters match only exactly.
 
 With `fuzzy=False`, only exact whole-word matches count.
 Each color name then gives one hex code, from the first color list that has the name.
+`object_colors.json` can add a second hex code for the same name.
 This mode does less work, because it does not compare every name.
 
 The `strategy` argument is a `MatchStrategy` from `ovos_utils.parse`.

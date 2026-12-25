@@ -44,7 +44,8 @@ The list is in the order of `start`.
 - The longest name wins. A window holds at most three words, so a longer name is not found as a whole.
 - Whitespace, one hyphen or one underscore can separate the words of a name.
 - A color word inside another word, such as "red" in "redirect", does not match.
-- Letter case does not matter.
+- Letter case does not matter, except in Turkish and Azerbaijani. A capital "I" does not match "ı",
+  and a capital "İ" does not match "i". Thus "SARI" and "MAVİ" give no span.
 - An Arabic diacritic inside a word stops the match. A diacritic at the end of a word also stops a name of two or more words.
   Remove the diacritics first, or use [`color_from_description`](usage.md), which ignores them.
 
