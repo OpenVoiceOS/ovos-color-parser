@@ -1,103 +1,117 @@
 # Language support
 
-Language resources live in `ovos_color_parser/res/<locale>/` as JSON wordlists mapping hex codes
-to names. A requested language tag resolves to the best-matching bundled locale: exact
-case-insensitive tag first (`pt-br` → `pt-BR`), then any locale sharing the primary language
-subtag (`en`, `en-GB` → `en-US`). Unsupported languages make `color_from_description` return
-`None` and `palette_from_description` return an empty palette.
+<!-- agent-hint
+covers: the locales, the data of each one, and how a language tag selects a locale
+source: ovos_color_parser/res/, ovos_color_parser/vocab/loader.py (_resolve_lang_dir)
+generated: partly (the support table, by docs/check_examples.py --write)
+verify: python3 docs/check_examples.py
+see: extending.md, keywords.md
+-->
 
-## Feature matrix
+The word lists are in `ovos_color_parser/res/<locale>/`, for 45 locales.
+This page says what each locale holds.
 
-| Locale | Language | Color name entries | Modifier keywords¹ | Object colors² |
-|---|---|---|---|---|
-| an-ES | Aragonese | 14 | no | no |
-| ar-SA | Arabic | 72 | yes | yes |
-| ast-ES | Asturian | 17 | no | no |
-| bg-BG | Bulgarian | 32 | no | no |
-| ca-ES | Catalan | 3421 | no | no |
-| cs-CZ | Czech | 54 | no | no |
-| da-DK | Danish | 14712 | yes | yes |
-| de-DE | German | 1548 | yes | no |
-| en-US | English | 14712 | yes | yes |
-| es-ES | Spanish | 7250 | yes | no |
-| eu-ES | Basque | 8011 | yes | no |
-| fr-FR | French | 14712 | yes | yes |
-| fy-NL | West Frisian | 15 | no | no |
-| hr-HR | Croatian | 30 | no | no |
-| it-IT | Italian | 6820 | yes | no |
-| kab-DZ | Kabyle | 12 | no | no |
-| nl-NL | Dutch | 101 | no | no |
-| oc-FR | Occitan | 23 | yes | no |
-| pl-PL | Polish | 173 | no | no |
-| pt-BR | Portuguese | 8238 | yes | yes |
-| ro-RO | Romanian | 101 | yes | no |
-| ru-RU | Russian | 216 | no | no |
-| sk-SK | Slovak | 35 | no | no |
+## How a tag selects a locale
 
-23 locales. `color_from_description` accepts any BCP-47 tag and resolves it to the closest
-bundled locale.
+1. The tag itself, without regard to letter case. `_` counts as `-`.
+2. A folder with the name of the primary subtag, such as `kab`.
+3. The first folder in alphabetical order with the same primary subtag. `en-GB` gives `en-US`.
 
-¹ `color_descriptors.json`: saturation/brightness/temperature/opacity adjectives ("dark", "vivid",
-"warm", "transparent"). Locales without it still match color names. Modifiers are simply ignored.
+A tag with no match gives no locale lists.
+`color_from_description` then returns `None`, and `palette_from_description` returns an empty palette.
+Norwegian needs `nb` or `nn`: the tag `no` matches no locale.
 
-² `object_colors.json`: prototypical object colors ("carrot", "banana", "blood").
+## Support table
 
-Every public function accepts every language: locales lacking a resource degrade gracefully
-instead of raising.
+A name entry is one `hex code: name` pair in the color lists of the locale. The count leaves out `object_colors.json`.
 
-The largest wordlists (Danish, English, French) share the full ~14.7k-entry set covering web
-colors, the xkcd survey, crayola, RAL, Pantone and more. Smaller locales ship curated basic and
-traditional color terms. They resolve common names accurately but will snap unusual descriptions
-to a nearer basic color.
+<!-- generated:languages -->
 
-## Arabic notes
+| Locale | Language | Data used | Name entries | Modifier words | Object names |
+|---|---|---|---|---|---|
+| pt-PT | Portuguese (Portugal) | pt-BR | 8238 | yes | yes |
+| pt-BR | Portuguese (Brazil) | pt-BR | 8238 | yes | yes |
+| es-CO | Spanish (Colombia) | es-ES | 7250 | yes | no |
+| fr-FR | French | fr-FR | 14712 | yes | yes |
+| it-IT | Italian | it-IT | 6820 | yes | no |
+| de-DE | German | de-DE | 1548 | yes | no |
+| nl-NL | Dutch | nl-NL | 101 | no | no |
+| da-DK | Danish | da-DK | 14701 | yes | yes |
+| kab | Kabyle | kab | 12 | no | no |
+| hi-IN | Hindi | hi-IN | 36 | yes | no |
+| bn-IN | Bengali | not supported | 0 | no | no |
+| mwr | Marwari | not supported | 0 | no | no |
+| an-ES | Aragonese | an-ES | 14 | no | no |
+| ar-SA | Arabic | ar-SA | 71 | yes | yes |
+| ast-ES | Asturian | ast-ES | 17 | no | no |
+| az-AZ | Azerbaijani | az-AZ | 43 | yes | no |
+| bg-BG | Bulgarian | bg-BG | 32 | no | no |
+| ca-ES | Catalan | ca-ES | 3421 | no | no |
+| cs-CZ | Czech | cs-CZ | 54 | no | no |
+| el-GR | Greek | el-GR | 32 | yes | no |
+| en-US | English | en-US | 14712 | yes | yes |
+| es-ES | Spanish | es-ES | 7250 | yes | no |
+| et-EE | Estonian | et-EE | 87 | yes | no |
+| eu-ES | Basque | eu-ES | 8011 | yes | no |
+| fa-IR | Persian | fa-IR | 46 | yes | no |
+| fi-FI | Finnish | fi-FI | 94 | yes | no |
+| fy-NL | West Frisian | fy-NL | 15 | no | no |
+| gl-ES | Galician | gl-ES | 32 | yes | no |
+| he-IL | Hebrew | he-IL | 44 | yes | no |
+| hr-HR | Croatian | hr-HR | 30 | no | no |
+| hu-HU | Hungarian | hu-HU | 31 | yes | no |
+| id-ID | Indonesian | id-ID | 44 | yes | no |
+| ja-JP | Japanese | ja-JP | 40 | yes | no |
+| ko-KR | Korean | ko-KR | 39 | yes | no |
+| ms-MY | Malay | ms-MY | 40 | yes | no |
+| mwl-PT | Mirandese | mwl-PT | 15 | yes | no |
+| nb-NO | Norwegian Bokmål | nb-NO | 93 | yes | no |
+| nn-NO | Norwegian Nynorsk | nn-NO | 93 | yes | no |
+| oc-FR | Occitan | oc-FR | 23 | yes | no |
+| pl-PL | Polish | pl-PL | 173 | no | no |
+| ro-RO | Romanian | ro-RO | 101 | yes | no |
+| ru-RU | Russian | ru-RU | 216 | no | no |
+| sk-SK | Slovak | sk-SK | 35 | no | no |
+| sl-SI | Slovenian | sl-SI | 28 | yes | no |
+| sv-SE | Swedish | sv-SE | 94 | yes | no |
+| tr-TR | Turkish | tr-TR | 50 | yes | no |
+| uk-UA | Ukrainian | uk-UA | 29 | yes | no |
+| vi-VN | Vietnamese | vi-VN | 38 | yes | no |
+| zh-CN | Chinese | zh-CN | 44 | yes | no |
 
-Arabic ships four color wordlists plus object colors and modifier keywords. `colors.json`
-holds Modern Standard Arabic (fuṣḥā) basic and extended shades: teal (`أزرق مخضر`),
-cyan (`سيان`), coral (`مرجاني`), lavender (`خزامي`), khaki (`كاكي`), mustard (`خردلي`),
-mint (`نعناعي`), amber (`كهرماني`), burgundy (`عنابي`) and more.
+<!-- /generated -->
 
-`dialectal_colors.json` adds colloquial terms spanning the major dialect areas: Egyptian
-(`بمبي` pink, `لبني` light blue, `بترولي` petrol), Levantine/Shami (`روز` rose, `جوزي` walnut
-brown), Gulf/Khaleeji (`قهوائي` coffee-brown, `عسلي` honey, `سكري` sugar-cream), Iraqi
-(`طوبي` brick-red, `جكليتي` chocolate-brown) and Maghrebi/Darija (`بلو` blue). Multiple
-names map to a shared hex, so synonyms and dialectal variants resolve to the same color.
+- **Modifier words** come from `color_descriptors.json`. See [keywords.md](keywords.md).
+- **Object names** come from `object_colors.json`.
 
-Arabic tashkeel (the optional short-vowel and other diacritic marks) are removed during
-normalization, so a word matches whether it is written bare or fully vowelled. `أحمر` and
-`أَحْمَر` resolve to the same color, and the same holds for dialectal names and modifier
-phrases.
+## Arabic
 
-Letter-form differences are not diacritics and are handled as data.
-`orthographic_variants.json` ships the spellings a user might type differently: the
-hamza-less initial alef (`احمر` for `أحمر`) and alef-maqṣūra for final yāʾ (`بنفسجى`).
-`object_colors.json` maps prototypical objects to their color, including dialectal object
-words (`طماطم` vs Levantine `بندورة` for tomato, `موز` banana-yellow, `سماء` sky-blue,
-`دم` blood-red, `ذهب` gold). `color_descriptors.json` covers Standard and dialectal
-modifiers for brightness, saturation, temperature and opacity (dark `غامق`/`غانق`, light
-`فاتح`/`فاقع`).
+Arabic has four color lists: `colors`, `dialectal_colors`, `object_colors` and `orthographic_variants`.
 
-Very short names, such as the two-letter `دم` (blood), match only as whole words, never
-fuzzily. An unrelated word that merely contains them, such as `قدم` (foot) or `بنيان`
-(building), is not misread as a color.
+- `dialectal_colors.json` holds colloquial names, such as `بمبي` for pink.
+- `orthographic_variants.json` holds other spellings, such as `احمر` without the hamza.
+- `color_from_description` removes tashkeel and tatweel before it matches, so `أَحْمَر` and `أحمر` give the same color.
+- [`extract_color_spans`](extract.md) does not match a word with a diacritic inside it.
+  See [issue #153](https://github.com/OpenVoiceOS/ovos-color-parser/issues/153).
+- A name of two letters, such as `دم` (blood), matches only as a whole word.
 
-## Kabyle notes
+## Kabyle
 
-Kabyle colexifies blue and green: `azegzaw` covers both and is mapped to both hexes ("grue").
-`anili` (indigo), `azenǧǧari` (sky blue) and `amuri` (navy) name specific blues. `adal`,
-`azemmuri` (olive) and `aqesli` (light green) are attested greens. Only attested terms ship.
-Modifier keywords are omitted for lack of sources.
+The Kabyle list gives the name `azegzaw` to a blue and to a green hex code.
+Kabyle has no modifier word list.
 
-## Wordlist sources
+## Word list sources
 
-Depending on the locale, wordlists include translations of: basic colors, the xkcd color survey,
-crayola crayons, RAL classic/design/effect/plastics, Pantone, ISCC-NBS, .NET named colors,
-traditional Japanese colors and Wikipedia's list of colors.
+The lists of a locale can include basic colors and these sets:
 
-## Adding a language
+- [web colors](https://en.wikipedia.org/wiki/Web_colors)
+- the [xkcd color survey](https://xkcd.com/color/rgb/)
+- [Crayola crayons](https://en.wikipedia.org/wiki/List_of_Crayola_crayon_colors)
+- [RAL colors](https://en.wikipedia.org/wiki/List_of_RAL_colours)
+- [traditional colors of Japan](https://en.wikipedia.org/wiki/Traditional_colors_of_Japan)
+- Pantone, ISCC-NBS, .NET named colors and the Wikipedia list of colors
 
-See [extending.md](extending.md#adding-a-language) for the step-by-step guide to adding a locale,
-shipping custom wordlists, and enabling modifier keywords.
+Some locales translate the `en-US` lists entry by entry.
 
 ---
-[← API reference](api.md) · [Home](../README.md) · [Extending →](extending.md)
+[← Name and compare colors](names.md) · [Home](index.md) · [Next →](extending.md)
