@@ -58,6 +58,7 @@ The full lists are in [en-US/color_descriptors.json](../ovos_color_parser/res/en
 
 - A modifier matches as a whole word or a whole group of words.
   In Hindi, a vowel sign counts as the end of a word, so a modifier word can also match inside a longer word.
+  See [issue #151](https://github.com/OpenVoiceOS/ovos-color-parser/issues/151).
 - Each property takes one category at most. The order is `very_high`, `high`, `low`, `very_low`.
   "transparent" is in `low_opacity` and in `very_low_opacity`, so it counts as `low_opacity`.
 - One word can be in two properties. "deep" changes saturation and lightness.
