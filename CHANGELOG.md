@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.12.8a4](https://github.com/OpenVoiceOS/ovos-color-parser/tree/0.12.8a4) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-color-parser/compare/0.12.8a3...0.12.8a4)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#154](https://github.com/OpenVoiceOS/ovos-color-parser/pull/154) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.12.8a3](https://github.com/OpenVoiceOS/ovos-color-parser/tree/0.12.8a3) (2026-11-15)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-color-parser/compare/0.12.8a2...0.12.8a3)
+
+## [0.12.8a2](https://github.com/OpenVoiceOS/ovos-color-parser/tree/0.12.8a2) (2026-11-15)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-color-parser/compare/0.12.8a1...0.12.8a2)
+
+**Merged pull requests:**
+
+- Update dependency python to 3.15 [\#131](https://github.com/OpenVoiceOS/ovos-color-parser/pull/131) ([renovate[bot]](https://github.com/apps/renovate))
+- Update actions/setup-python action to v7 [\#114](https://github.com/OpenVoiceOS/ovos-color-parser/pull/114) ([renovate[bot]](https://github.com/apps/renovate))
+
 ## [0.12.8a1](https://github.com/OpenVoiceOS/ovos-color-parser/tree/0.12.8a1) (2026-11-12)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-color-parser/compare/0.12.7a1...0.12.8a1)
