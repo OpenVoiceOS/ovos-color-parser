@@ -13,6 +13,7 @@ from ovos_utils.parse import fuzzy_match, MatchStrategy
 from ovos_color_parser.core import (srgb8_to_linear, linear_to_srgb8, blend_linear,
                                     GamutPolicy, fit_to_gamut, srgb8_distance)
 from ovos_color_parser.match import SubstringMatcher
+from ovos_color_parser.match.automaton import _word_flags
 from ovos_color_parser.models import Color, sRGBAColor, HLSColor, sRGBAColorPalette
 from ovos_color_parser.vocab import (iter_color_dicts, load_palettes, palette_names)
 from ovos_color_parser.vocab.loader import _resolve_lang_dir
@@ -325,6 +326,17 @@ def _fit(color: sRGBAColor, gamut: GamutPolicy) -> sRGBAColor:
     return sRGBAColor(r, g, b, a, name=color.name, description=color.description)
 
 
+def _contains_word(text: str, word: str, word_chars: List[bool]) -> bool:
+    start = text.find(word)
+    while start != -1:
+        end = start + len(word)
+        if ((start == 0 or not word_chars[start - 1]) and
+                (end == len(text) or not word_chars[end])):
+            return True
+        start = text.find(word, start + 1)
+    return False
+
+
 def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
                              gamut: GamutPolicy = GamutPolicy.CLAMP) -> sRGBAColor:
     if not isinstance(color, HLSColor):
@@ -337,13 +349,14 @@ def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
     # strip diacritics so a vowelled modifier ("غَامِق") matches its bare
     # descriptor entry, exactly as color names are matched
     description = _strip_arabic_diacritics(description).lower().strip()
+    word_chars = list(_word_flags(description, underscores=True))
 
     def matches(key: str) -> bool:
         # match descriptor words on word boundaries so "light" fires on "light
         # blue" but not on "delight", and multi-word cues still match verbatim
         for word in adjectives.get(key, []):
             w = _strip_arabic_diacritics(word).lower().strip()
-            if w and re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", description):
+            if w and _contains_word(description, w, word_chars):
                 return True
         return False
 
@@ -408,7 +421,6 @@ class ColorSpan:
     name: str
 
 
-_SPAN_WORD_RE = re.compile(r"\w+", re.UNICODE)
 _MAX_SPAN_WORDS = 3
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _warned_bad_hex = set()
@@ -479,6 +491,20 @@ def _norm_substring(k: str) -> str:
     trailing space or punctuation mark the matched name never had.
     """
     return _strip_arabic_diacritics(k).lower().replace("-", " ").replace("_", " ")
+
+
+def _word_spans(text: str) -> Iterable[Tuple[int, int]]:
+    """Yield whole words using offsets in the original, unnormalized text."""
+    start = None
+    for i, in_word in enumerate(_word_flags(text, underscores=True)):
+        if in_word:
+            if start is None:
+                start = i
+        elif start is not None:
+            yield start, i
+            start = None
+    if start is not None:
+        yield start, len(text)
 
 
 def _is_word_gap(gap: str) -> bool:
@@ -573,7 +599,7 @@ def extract_color_spans(text: str, lang: str = "en") -> List[ColorSpan]:
     word_map, substring_map = _color_name_maps(lang)
     spans = _substring_spans(text, substring_map)
 
-    tokens = [(m.start(), m.end()) for m in _SPAN_WORD_RE.finditer(text)]
+    tokens = list(_word_spans(text))
     i = 0
     while i < len(tokens):
         max_words = min(_MAX_SPAN_WORDS, len(tokens) - i)
