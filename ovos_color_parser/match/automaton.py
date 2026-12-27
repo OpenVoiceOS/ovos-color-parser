@@ -22,12 +22,13 @@ def _word_flags(text: str, *, underscores: bool = False) -> Iterator[bool]:
     """Mark word characters without changing the original code-point offsets.
 
     Unicode marks continue a word, including spacing vowel signs in Hindi.
-    A mark on a symbol (e.g. an emoji variation selector) cannot start a word.
+    A mark cannot start a word. The emoji presentation selector and enclosing
+    keycap end one even when the emoji starts with a letter or digit.
     """
     in_word = False
     for char in text:
         in_word = (char.isalnum() or (underscores and char == "_") or
-                   (in_word and category(char).startswith("M")))
+                   (in_word and char not in "\ufe0f\u20e3" and category(char).startswith("M")))
         yield in_word
 
 

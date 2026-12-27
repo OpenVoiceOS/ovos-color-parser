@@ -66,11 +66,19 @@ class TestExtractColorSpansEnglish(unittest.TestCase):
         _assert_invariant(self, text, spans)
         self.assertIn("blue", [s.surface for s in spans])
 
-    def test_variation_selector_belongs_to_the_preceding_emoji(self):
-        text = "\u2764\ufe0fred"
-        spans = extract_color_spans(text, "en")
-        self.assertEqual([s.surface for s in spans], ["red"])
-        self.assertEqual(color_from_description(text, "en", fuzzy=False).hex_str, "#FF0000")
+    def test_color_after_emoji(self):
+        for emoji in ("\u2764\ufe0f", "\u2139\ufe0f", "1\ufe0f\u20e3", "1\u20e3"):
+            with self.subTest(emoji=emoji):
+                text = emoji + "red"
+                spans = extract_color_spans(text, "en")
+                _assert_invariant(self, text, spans)
+                self.assertEqual([s.surface for s in spans], ["red"])
+                self.assertEqual(color_from_description(text, "en", fuzzy=False).hex_str, "#FF0000")
+
+    def test_modifier_after_keycap(self):
+        warm = color_from_description("warm blue", "en", fuzzy=False)
+        after = color_from_description("1\ufe0f\u20e3warm blue", "en", fuzzy=False)
+        self.assertEqual(after.hex_str, warm.hex_str)
 
     def test_punctuation_adjacency(self):
         text = "blue, please"
