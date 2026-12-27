@@ -48,9 +48,8 @@ The list is in the order of `start`.
   and a capital "İ" does not match "i". Thus "SARI" and "MAVİ" give no span.
   "SS" does not match "ß", so "WEISS" gives no span for "weiß".
   See [issue #150](https://github.com/OpenVoiceOS/ovos-color-parser/issues/150).
-- An Arabic diacritic inside a word stops the match. A diacritic at the end of a word also stops a name of two or more words.
-  Remove the diacritics first, or use [`color_from_description`](usage.md), which ignores them.
-  See [issue #153](https://github.com/OpenVoiceOS/ovos-color-parser/issues/153).
+- Combining marks stay with their word, including Hindi vowel signs.
+  Arabic vowel marks are ignored for matching and preserved in `surface`.
 
 ## Scripts without spaces
 
@@ -63,9 +62,6 @@ Korean text matches by words. A color joined to another word without a space doe
 
 ## Limits
 
-- **Hindi.** None of the 36 names matches, because the function ends a word at each Devanagari vowel sign or other mark.
-  Use [`color_from_description`](usage.md) for Hindi.
-  See [issue #151](https://github.com/OpenVoiceOS/ovos-color-parser/issues/151).
 - **Symbols.** A name with an apostrophe, a bracket or another symbol inside it, such as "Davy's grey", does not match.
   See [issue #153](https://github.com/OpenVoiceOS/ovos-color-parser/issues/153).
 - **Persian.** Four names hold a zero-width non-joiner, such as `قهوه‌ای` (brown). They do not match.

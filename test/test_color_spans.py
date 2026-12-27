@@ -2,7 +2,7 @@ import os
 import re
 import unittest
 
-from ovos_color_parser import extract_color_spans, ColorSpan
+from ovos_color_parser import color_from_description, extract_color_spans, ColorSpan
 from ovos_color_parser.matching import _color_name_maps
 
 RES = os.path.join(os.path.dirname(__file__), "..", "ovos_color_parser", "res")
@@ -65,6 +65,12 @@ class TestExtractColorSpansEnglish(unittest.TestCase):
         spans = extract_color_spans(text, "en")
         _assert_invariant(self, text, spans)
         self.assertIn("blue", [s.surface for s in spans])
+
+    def test_variation_selector_belongs_to_the_preceding_emoji(self):
+        text = "\u2764\ufe0fred"
+        spans = extract_color_spans(text, "en")
+        self.assertEqual([s.surface for s in spans], ["red"])
+        self.assertEqual(color_from_description(text, "en", fuzzy=False).hex_str, "#FF0000")
 
     def test_punctuation_adjacency(self):
         text = "blue, please"
@@ -138,6 +144,14 @@ class TestExtractColorSpansGerman(unittest.TestCase):
 
     def test_no_color(self):
         self.assertEqual(extract_color_spans("hier gibt es nichts", "de"), [])
+
+
+class TestExtractColorSpansArabic(unittest.TestCase):
+    def test_diacritics_stay_in_the_original_span(self):
+        text = "(أَحْمَرَ)"
+        spans = extract_color_spans(text, "ar-SA")
+        _assert_invariant(self, text, spans)
+        self.assertEqual([(s.surface, s.hex) for s in spans], [("أَحْمَرَ", "#ff0000")])
 
 
 class TestExtractColorSpansHyphenated(unittest.TestCase):

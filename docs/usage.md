@@ -32,6 +32,7 @@ A language with no locale data also gives `None`.
 
 An exact match needs a whole word or a whole group of words.
 "red" matches in "dark red", but not in "shredded".
+Combining marks belong to the word. In Hindi, "नीला" (blue) therefore gives no exact match for "नील" (indigo).
 Letter case does not matter, except for the Turkish and Azerbaijani letters "ı" and "İ" and the German letter "ß".
 A capital "I" does not match "ı": "KIRMIZI" does not match "kırmızı".
 A capital "İ" before another letter, such as in "YEŞİL", stops an exact match.
@@ -95,9 +96,6 @@ for color in palette_from_description("navy blue").colors:
   The fuzzy comparison finds a name only when the phrase is almost equal to it.
   Use [`extract_color_spans`](extract.md) to find names in running text.
   See [issue #152](https://github.com/OpenVoiceOS/ovos-color-parser/issues/152).
-- **Hindi.** A vowel sign counts as the end of a word.
-  The name "नील" (indigo) thus also matches inside "नीला" (blue), and the parser mixes both colors.
-  See [issue #151](https://github.com/OpenVoiceOS/ovos-color-parser/issues/151).
 - **`gamut` has no effect.** The parser computes the result in 8-bit sRGB, which is always inside the gamut.
   `color_from_description` returns the same color for each `GamutPolicy`.
   For a color outside the gamut, use [`fit_to_gamut`](api.md#gamut).

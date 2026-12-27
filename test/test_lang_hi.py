@@ -1,7 +1,8 @@
 """Hindi (hi-IN) color parsing behavior."""
 import unittest
 
-from ovos_color_parser import color_from_description, lookup_name, sRGBAColor
+from ovos_color_parser import color_from_description, extract_color_spans, lookup_name, sRGBAColor
+from ovos_color_parser.vocab import load_locale_palettes
 
 
 def hue(c):
@@ -9,6 +10,27 @@ def hue(c):
 
 
 class TestHindi(unittest.TestCase):
+    def test_palette_names_keep_their_marks_and_offsets(self):
+        for hex_str, name in load_locale_palettes("hi-IN")["colors"].items():
+            with self.subTest(name=name):
+                text = f"({name})"
+                spans = extract_color_spans(text, "hi-IN")
+                self.assertEqual(len(spans), 1)
+                self.assertEqual(spans[0].hex, hex_str.lower())
+                self.assertEqual(spans[0].surface, name)
+                self.assertEqual((spans[0].start, spans[0].end), (1, 1 + len(name)))
+
+    def test_vowel_sign_keeps_blue_distinct_from_indigo(self):
+        self.assertEqual(color_from_description("नीला", "hi-IN", fuzzy=False).hex_str, "#0000FF")
+        self.assertEqual(color_from_description("नील", "hi-IN", fuzzy=False).hex_str, "#4B0082")
+
+    def test_warm_modifier_requires_a_whole_word(self):
+        blue = color_from_description("नीला", "hi-IN", fuzzy=False)
+        heat = color_from_description("नीला गर्मी", "hi-IN", fuzzy=False)
+        warm = color_from_description("नीला गर्मी गर्म", "hi-IN", fuzzy=False)
+        self.assertEqual(heat.hex_str, blue.hex_str)
+        self.assertGreater(warm.r, blue.r)
+
     def test_basic_colors_resolve_to_expected_hue(self):
         cases = {
             "लाल": lambda h: h <= 40 or h >= 320,   # red

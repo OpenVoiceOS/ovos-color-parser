@@ -15,12 +15,20 @@ library used — ``add_word`` / ``make_automaton`` / ``iter`` / ``len`` — so i
 drop-in replacement.
 """
 from typing import Dict, Iterator, Tuple
+from unicodedata import category
 
 
-def _is_boundary(char: str) -> bool:
-    """A word boundary is anything that is not part of a word — i.e. not a
-    letter or digit. Whitespace, punctuation and string edges all qualify."""
-    return not char.isalnum()
+def _word_flags(text: str, *, underscores: bool = False) -> Iterator[bool]:
+    """Mark word characters without changing the original code-point offsets.
+
+    Unicode marks continue a word, including spacing vowel signs in Hindi.
+    A mark on a symbol (e.g. an emoji variation selector) cannot start a word.
+    """
+    in_word = False
+    for char in text:
+        in_word = (char.isalnum() or (underscores and char == "_") or
+                   (in_word and category(char).startswith("M")))
+        yield in_word
 
 
 class SubstringMatcher:
@@ -58,13 +66,13 @@ class SubstringMatcher:
         color name should mean in a spoken phrase.
         """
         n = len(text)
+        word = list(_word_flags(text)) if self._word_boundaries else None
         for start in range(n):
-            if self._word_boundaries and start > 0 and not _is_boundary(text[start - 1]):
+            if word is not None and start > 0 and word[start - 1]:
                 continue
             end = min(start + self._max_len, n)
             for stop in range(start + 1, end + 1):
-                if (self._word_boundaries and stop < n
-                        and not _is_boundary(text[stop])):
+                if word is not None and stop < n and word[stop]:
                     continue
                 value = self._words.get(text[start:stop])
                 if value is not None:

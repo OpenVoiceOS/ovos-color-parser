@@ -91,8 +91,7 @@ Arabic has four color lists: `colors`, `dialectal_colors`, `object_colors` and `
 - `dialectal_colors.json` holds colloquial names, such as `بمبي` for pink.
 - `orthographic_variants.json` holds other spellings, such as `احمر` without the hamza.
 - `color_from_description` removes tashkeel and tatweel before it matches, so `أَحْمَر` and `أحمر` give the same color.
-- [`extract_color_spans`](extract.md) does not match a word with a diacritic inside it.
-  See [issue #153](https://github.com/OpenVoiceOS/ovos-color-parser/issues/153).
+- [`extract_color_spans`](extract.md) also matches `أَحْمَر` and keeps the vowel marks in the returned text.
 - A name of two letters, such as `دم` (blood), matches only as a whole word.
 
 ## Kabyle
