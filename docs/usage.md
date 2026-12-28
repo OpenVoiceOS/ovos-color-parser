@@ -33,11 +33,8 @@ A language with no locale data also gives `None`.
 An exact match needs a whole word or a whole group of words.
 "red" matches in "dark red", but not in "shredded".
 Combining marks belong to the word. In Hindi, "नीला" (blue) therefore gives no exact match for "नील" (indigo).
-Letter case does not matter, except for the Turkish and Azerbaijani letters "ı" and "İ" and the German letter "ß".
-A capital "I" does not match "ı": "KIRMIZI" does not match "kırmızı".
-A capital "İ" before another letter, such as in "YEŞİL", stops an exact match.
-The capital form "WEISS" does not match "weiß".
-See [issue #150](https://github.com/OpenVoiceOS/ovos-color-parser/issues/150).
+Names and modifiers match regardless of case. In Turkish and Azerbaijani, "I" pairs with "ı" and "İ" with "i".
+For example, "KIRMIZI" matches "kırmızı" in Turkish. In German, "WEISS" matches "weiß".
 In names and in the phrase, hyphens and underscores count as spaces.
 
 An exact match has a weight equal to the number of characters in the name of its list entry.

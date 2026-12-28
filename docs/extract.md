@@ -44,10 +44,8 @@ The list is in the order of `start`.
 - The longest name wins. A window holds at most three words, so a longer name is not found as a whole.
 - Whitespace, one hyphen or one underscore can separate the words of a name.
 - A color word inside another word, such as "red" in "redirect", does not match.
-- Letter case does not matter, except in Turkish, Azerbaijani and German. A capital "I" does not match "ı",
-  and a capital "İ" does not match "i". Thus "SARI" and "MAVİ" give no span.
-  "SS" does not match "ß", so "WEISS" gives no span for "weiß".
-  See [issue #150](https://github.com/OpenVoiceOS/ovos-color-parser/issues/150).
+- Case matching follows the locale. In Turkish and Azerbaijani, "I" matches "ı" and "İ" matches "i".
+  In German, "WEISS" matches "Weiß". The surface and offsets still refer to the original five letters.
 - Combining marks stay with their word, including Hindi vowel signs.
   Arabic vowel marks are ignored for matching and preserved in `surface`.
 

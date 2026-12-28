@@ -29,16 +29,16 @@ def color_distance(color_a: Color, color_b: Color) -> float:
 
 
 def closest_color(color: Color, color_opts: List[Color],
-                  name: Optional[str] = None) -> Color:
+                  name: Optional[str] = None, lang: str = "en") -> Color:
     """The option nearest to ``color``.
 
-    With ``name``, the first option whose own name is that whole name wins
-    before any distance is compared. The options come in palette priority
+    With ``name``, the first whole-name match using the case rules of ``lang``
+    wins before any distance is compared. The options come in palette priority
     order, so the common palette's entry for a name wins, as in ``lookup_name``.
     """
     if name is not None:
         for c in color_opts:
-            if c.name and _norm(c.name) == _norm(name):
+            if c.name and _norm(c.name, lang) == _norm(name, lang):
                 return c if isinstance(c, sRGBAColor) else c.as_rgb
     color_opts = [c if isinstance(c, sRGBAColor) else c.as_rgb for c in color_opts]
     scores = {c: color_distance(color, c) for c in color_opts}
@@ -107,14 +107,21 @@ def _strip_arabic_diacritics(k: str) -> str:
     return _ARABIC_DIACRITICS.sub("", k)
 
 
-def _norm(k):
-    """
-    Normalize a string by converting it to lowercase, replacing hyphens and underscores with spaces,
-    stripping punctuation and whitespace, and removing Arabic diacritics so a word
-    matches whether or not it is written with tashkeel.
-    """
-    k = _strip_arabic_diacritics(k)
-    return k.lower().replace("-", " ").replace("_", " ").strip(" ,.!\n:;")
+def _fold_case(text: str, lang: str) -> str:
+    """Fold case for matching, keeping dotted and dotless I distinct."""
+    if lang and lang.lower().replace("_", "-").split("-", 1)[0] in ("tr", "az"):
+        # A dotted capital I can also be written as I plus a combining dot.
+        text = text.replace("I\u0307", "i").replace("İ", "i").replace("I", "ı")
+    return text.casefold()
+
+
+def _clean_name(text: str) -> str:
+    """Drop Arabic diacritics, normalize separators and trim punctuation."""
+    return _strip_arabic_diacritics(text).replace("-", " ").replace("_", " ").strip(" ,.!\n:;")
+
+
+def _norm(k: str, lang: str = "en") -> str:
+    return _fold_case(_clean_name(k), lang)
 
 
 _DEFAULT_STRATEGY = MatchStrategy.DAMERAU_LEVENSHTEIN_SIMILARITY
@@ -122,21 +129,21 @@ _MIN_SCORE = 0.15  # discard weak name matches below this similarity
 _MIN_FUZZY_LEN = 3  # names shorter than this are matched exactly, never fuzzily
 
 
-def _build_automaton(color_dicts: Iterable[Dict[str, str]]) -> SubstringMatcher:
+def _build_automaton(color_dicts: Iterable[Dict[str, str]], lang: str) -> SubstringMatcher:
     automaton = SubstringMatcher()
     for colorlist in color_dicts:
         for hex_str, name in colorlist.items():
-            automaton.add_word(_norm(name), hex_str)
+            automaton.add_word(_norm(name, lang), hex_str)
     if len(automaton):
         automaton.make_automaton()
     return automaton
 
 
-def _hits(automaton: SubstringMatcher, description: str) -> List[str]:
+def _hits(automaton: SubstringMatcher, description: str, lang: str) -> List[str]:
     # an automaton built from an empty wordlist is never made, so guard on len
     if len(automaton) == 0:
         return []
-    return [hex_str for _, hex_str in automaton.iter(_norm(description))]
+    return [hex_str for _, hex_str in automaton.iter(_norm(description, lang))]
 
 
 def _specificity(name: str) -> float:
@@ -145,14 +152,15 @@ def _specificity(name: str) -> float:
     one ("green"), so it should dominate the blend. Scoring by name length also
     means a real match no longer washes out on long input, unlike comparing the
     name against the whole sentence."""
-    return float(max(1, len(_norm(name))))
+    # Case folding can expand a single letter (ß to ss). Keep its original weight.
+    return float(max(1, len(_clean_name(name))))
 
 
 def _exact_color_matches(color_dicts: List[Dict[str, str]], automaton: SubstringMatcher,
-                         description: str, strategy: MatchStrategy) -> List[Tuple[HLSColor, float]]:
+                         description: str, lang: str) -> List[Tuple[HLSColor, float]]:
     # word-boundary spotting already guarantees each hit is a real, whole-word
     # occurrence, so matches are weighted by specificity rather than re-scored
-    hits = _hits(automaton, description)
+    hits = _hits(automaton, description, lang)
     out = []
     for color_dict in color_dicts:
         for hex_str in hits:
@@ -164,7 +172,7 @@ def _exact_color_matches(color_dicts: List[Dict[str, str]], automaton: Substring
 
 
 def _fuzzy_color_matches(color_dicts: List[Dict[str, str]], description: str,
-                         strategy: MatchStrategy) -> List[Tuple[HLSColor, float]]:
+                         strategy: MatchStrategy, lang: str) -> List[Tuple[HLSColor, float]]:
     """Similarity scan that also catches compound names an exact spotter misses
     (e.g. "dunkles rot" ~ "dunkelrot").
 
@@ -172,10 +180,10 @@ def _fuzzy_color_matches(color_dicts: List[Dict[str, str]], description: str,
     edit-distance score is computed, so this stays bounded in practice.
     """
     out = []
-    norm_desc = _norm(description)
+    norm_desc = _norm(description, lang)
     for color_dict in color_dicts:
         for hex_str, name in color_dict.items():
-            norm_name = _norm(name)
+            norm_name = _norm(name, lang)
             # very short names (e.g. the two-letter دم "blood") fuzzy-match almost
             # any word that contains them; edit distance is meaningless at that
             # length, and exact word-boundary spotting already covers them
@@ -206,9 +214,9 @@ def _merge_matches(*groups: List[Tuple[HLSColor, float]]) -> List[Tuple[HLSColor
 
 
 def _object_matches(obj_dict: Dict[str, str], automaton: SubstringMatcher,
-                    description: str, strategy: MatchStrategy) -> List[Tuple[HLSColor, float]]:
+                    description: str, lang: str) -> List[Tuple[HLSColor, float]]:
     out = []
-    for hex_s in _hits(automaton, description):
+    for hex_s in _hits(automaton, description, lang):
         if hex_s not in obj_dict:
             continue
         name = obj_dict[hex_s]
@@ -243,21 +251,21 @@ class ColorMatcher:
                              else list(iter_color_dicts(lang)))
         self._object_dict = (dict(object_colors) if object_colors is not None
                              else self._get_object_colors(lang))
-        self._color_automaton = _build_automaton(self._color_dicts)
-        self._object_automaton = _build_automaton([self._object_dict])
+        self._color_automaton = _build_automaton(self._color_dicts, lang)
+        self._object_automaton = _build_automaton([self._object_dict], lang)
 
     def match_colors(self, description: str,
                      strategy: MatchStrategy = _DEFAULT_STRATEGY,
                      fuzzy: bool = False) -> List[Tuple[HLSColor, float]]:
         exact = _exact_color_matches(self._color_dicts, self._color_automaton,
-                                     description, strategy)
+                                     description, self.lang)
         if not fuzzy:
             return exact
-        return _merge_matches(exact, _fuzzy_color_matches(self._color_dicts, description, strategy))
+        return _merge_matches(exact, _fuzzy_color_matches(self._color_dicts, description, strategy, self.lang))
 
     def match_objects(self, description: str,
                       strategy: MatchStrategy = _DEFAULT_STRATEGY) -> List[Tuple[HLSColor, float]]:
-        return _object_matches(self._object_dict, self._object_automaton, description, strategy)
+        return _object_matches(self._object_dict, self._object_automaton, description, self.lang)
 
     @staticmethod
     def _get_object_colors(lang: str) -> Dict[str, str]:
@@ -274,19 +282,19 @@ class ColorMatcher:
     def load_color_automaton(cls, lang: str) -> SubstringMatcher:
         with cls.__lock:
             if lang not in cls._color_automatons:
-                cls._color_automatons[lang] = _build_automaton(iter_color_dicts(lang))
+                cls._color_automatons[lang] = _build_automaton(iter_color_dicts(lang), lang)
         return cls._color_automatons[lang]
 
     @classmethod
     def load_object_automaton(cls, lang: str) -> SubstringMatcher:
         with cls.__lock:
             if lang not in cls._object_automatons:
-                cls._object_automatons[lang] = _build_automaton([cls._get_object_colors(lang)])
+                cls._object_automatons[lang] = _build_automaton([cls._get_object_colors(lang)], lang)
         return cls._object_automatons[lang]
 
     @staticmethod
-    def match_automaton(automaton, description) -> List[str]:
-        return _hits(automaton, description)
+    def match_automaton(automaton, description, lang: str = "en") -> List[str]:
+        return _hits(automaton, description, lang)
 
     @classmethod
     def match_color_automaton(cls, description: str, lang: str = "en",
@@ -294,17 +302,17 @@ class ColorMatcher:
                               fuzzy: bool = False) -> List[Tuple[HLSColor, float]]:
         color_dicts = list(iter_color_dicts(lang))
         exact = _exact_color_matches(color_dicts, cls.load_color_automaton(lang),
-                                     description, strategy)
+                                     description, lang)
         if not fuzzy:
             return exact
-        return _merge_matches(exact, _fuzzy_color_matches(color_dicts, description, strategy))
+        return _merge_matches(exact, _fuzzy_color_matches(color_dicts, description, strategy, lang))
 
     @classmethod
     def match_object_automaton(cls, description: str, lang: str = "en",
                                strategy: MatchStrategy = _DEFAULT_STRATEGY
                                ) -> List[Tuple[HLSColor, float]]:
         return _object_matches(cls._get_object_colors(lang),
-                               cls.load_object_automaton(lang), description, strategy)
+                               cls.load_object_automaton(lang), description, lang)
 
 
 def _get_color_adjectives(lang: str) -> Dict[str, List[str]]:
@@ -338,7 +346,7 @@ def _contains_word(text: str, word: str, word_chars: List[bool]) -> bool:
 
 
 def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
-                             gamut: GamutPolicy = GamutPolicy.CLAMP) -> sRGBAColor:
+                             gamut: GamutPolicy = GamutPolicy.CLAMP, lang: str = "en") -> sRGBAColor:
     if not isinstance(color, HLSColor):
         color = color.as_hls
 
@@ -348,14 +356,14 @@ def _adjust_color_attributes(color: Color, description: str, adjectives: dict,
 
     # strip diacritics so a vowelled modifier ("غَامِق") matches its bare
     # descriptor entry, exactly as color names are matched
-    description = _strip_arabic_diacritics(description).lower().strip()
+    description = _fold_case(_strip_arabic_diacritics(description), lang).strip()
     word_chars = list(_word_flags(description, underscores=True))
 
     def matches(key: str) -> bool:
         # match descriptor words on word boundaries so "light" fires on "light
         # blue" but not on "delight", and multi-word cues still match verbatim
         for word in adjectives.get(key, []):
-            w = _strip_arabic_diacritics(word).lower().strip()
+            w = _fold_case(_strip_arabic_diacritics(word), lang).strip()
             if w and _contains_word(description, w, word_chars):
                 return True
         return False
@@ -534,7 +542,7 @@ def _color_name_maps(lang: str) -> Tuple[Dict[str, Tuple[str, str]], Dict[str, T
             if _is_unspaced_script_name(name):
                 substring_map.setdefault(_norm_substring(name), (hex_norm, name))
             else:
-                word_map.setdefault(_norm(name), (hex_norm, name))
+                word_map.setdefault(_norm(name, lang), (hex_norm, name))
     return word_map, substring_map
 
 
@@ -613,7 +621,7 @@ def extract_color_spans(text: str, lang: str = "en") -> List[ColorSpan]:
             # a run of whitespace between words is one word-boundary, however
             # wide, so the lookup key joins the tokens with a single space
             # rather than normalizing the raw (possibly multi-space) surface
-            key = _norm(" ".join(text[t[0]:t[1]] for t in window))
+            key = _norm(" ".join(text[t[0]:t[1]] for t in window), lang)
             hit = word_map.get(key)
             if hit is not None:
                 hex_str, name = hit
@@ -661,13 +669,13 @@ def color_from_description(description: str, lang: str = "en",
 
     # Step 4 - match luminance/saturation keywords
     c = _adjust_color_attributes(c, description,
-                                 _get_color_adjectives(lang), gamut)
+                                 _get_color_adjectives(lang), gamut, lang)
     c.name = description.title()
 
     # do not invent colors
     if cast_to_palette:
         #print(f"DEBUG: candidate colors: {[(_.name, _.hex_str) for _ in candidates]}")
-        c = closest_color(c, candidates, name=description)
+        c = closest_color(c, candidates, name=description, lang=lang)
         #print(f"DEBUG: closest candidate color: {c} {c.hex_str}")
 
     c.description = description
