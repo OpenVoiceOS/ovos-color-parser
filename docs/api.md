@@ -29,7 +29,7 @@ This page lists the names that you can import from `ovos_color_parser`.
 |---|---|
 | `color_distance(color_a, color_b)` | the CIEDE2000 difference |
 | `srgb8_distance(rgb1, rgb2)` | the same difference for two `(r, g, b)` tuples |
-| `closest_color(color, color_opts, name=None)` | the closest option |
+| `closest_color(color, color_opts, name=None, lang='en')` | the closest option, preferring an exact name match using the given language |
 | `average_colors(colors, weights=None)` | an `HLSColor` mixed in linear light. An empty list raises `ValueError` |
 | `convert_K_to_RGB(colour_temperature)` | the color of a temperature from 1000 K to 40000 K. Other values raise `ValueError` |
 | `get_contrasting_black_or_white(hex_code)` | black or white text color for a background, by the [YIQ](https://en.wikipedia.org/wiki/YIQ) luma |
